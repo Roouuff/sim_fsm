@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fb">
+  <title>Ruang Otomata — Simulator DFA &amp; NFA</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #17243b;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --paper: #fff;
+      --canvas: #f5f7fb;
+      --blue: #315ee8;
+      --blue-dark: #2349c4;
+      --blue-soft: #edf2ff;
+      --green: #15966a;
+      --green-soft: #e8f8f1;
+      --red: #d34b56;
+      --red-soft: #fff0f1;
+      --amber: #ad6b0c;
+      --amber-soft: #fff6e6;
+      --shadow: 0 10px 28px rgba(30, 48, 80, .055);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--canvas);
+      color: var(--ink);
+      font: 15px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    button, input, textarea, select { font: inherit; }
+    button { cursor: pointer; }
+    .page { width: min(1440px, 100%); margin: 0 auto; padding: 26px clamp(16px, 3vw, 42px) 48px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 25px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-mark {
+      display: grid; width: 42px; height: 42px; place-items: center; border-radius: 13px;
+      background: var(--blue); color: white; font-size: 19px; font-weight: 800;
+      box-shadow: 0 7px 16px rgba(49, 94, 232, .2);
+    }
+    .brand-title { margin: 0; font-size: 18px; letter-spacing: -.03em; }
+    .brand-subtitle { margin: 1px 0 0; color: var(--muted); font-size: 12px; }
+    .top-badge, .machine-badge, .status-pill {
+      display: inline-flex; align-items: center; gap: 7px; border-radius: 999px;
+      padding: 7px 11px; font-size: 12px; font-weight: 700;
+    }
+    .top-badge { border: 1px solid var(--line); background: white; color: var(--muted); }
+    .top-badge::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+    .intro { margin: 0 0 22px; }
+    .intro h1 { margin: 0 0 6px; font-size: clamp(24px, 3vw, 32px); line-height: 1.15; letter-spacing: -.045em; }
+    .intro p { max-width: 760px; margin: 0; color: var(--muted); }
+    .workspace { display: grid; grid-template-columns: minmax(320px, .82fr) minmax(0, 1.48fr); gap: 18px; align-items: start; }
+    .stack { display: grid; gap: 18px; min-width: 0; }
+    .card { min-width: 0; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); box-shadow: var(--shadow); }
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 17px 19px 13px; }
+    .card-head h2, .card-head h3 { margin: 0; font-size: 15px; letter-spacing: -.015em; }
+    .eyebrow { margin: 0 0 3px; color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+    .card-body { padding: 0 19px 19px; }
+    .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .field { min-width: 0; }
+    .field.full { grid-column: 1 / -1; }
+    label { display: block; margin-bottom: 5px; font-size: 12px; font-weight: 700; }
+    .hint { margin: 5px 0 0; color: var(--muted); font-size: 11px; line-height: 1.45; }
+    input[type="text"], textarea, select {
+      width: 100%; border: 1px solid #d6deeb; border-radius: 9px; background: #fff; color: var(--ink);
+      outline: none; transition: border-color .15s, box-shadow .15s;
+    }
+    input[type="text"], select { min-height: 39px; padding: 8px 10px; }
+    textarea { min-height: 112px; padding: 10px; resize: vertical; font: 12px/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    input:focus, textarea:focus, select:focus { border-color: #7f9afa; box-shadow: 0 0 0 3px rgba(49, 94, 232, .1); }
+    .preset-line { display: flex; align-items: center; gap: 8px; }
+    .preset-line select { flex: 1; min-width: 0; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 37px;
+      padding: 8px 12px; border: 1px solid transparent; border-radius: 9px; font-size: 12px; font-weight: 750;
+      transition: transform .12s, background .15s, border-color .15s;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn:disabled { cursor: not-allowed; opacity: .48; transform: none; }
+    .btn-primary { background: var(--blue); color: white; }
+    .btn-primary:hover:not(:disabled) { background: var(--blue-dark); }
+    .btn-secondary { border-color: var(--line); background: #fff; color: var(--ink); }
+    .btn-secondary:hover:not(:disabled) { background: #f8faff; border-color: #c4d0e3; }
+    .btn-quiet { background: var(--blue-soft); color: var(--blue-dark); }
+    .btn-danger { border-color: #f3c8cc; background: #fff; color: var(--red); }
+    .btn-small { min-height: 31px; padding: 6px 9px; font-size: 11px; }
+    .form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 13px; }
+    .message { display: none; margin-top: 12px; padding: 10px 11px; border-radius: 9px; font-size: 12px; }
+    .message.show { display: block; }
+    .message.error { background: var(--red-soft); color: #a52e38; }
+    .message.success { background: var(--green-soft); color: #08754f; }
+    .table-wrap { overflow-x: auto; margin-top: 15px; border: 1px solid var(--line); border-radius: 10px; }
+    .transition-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+    .transition-table th { padding: 8px; background: #f7f9fc; color: var(--muted); font-size: 10px; text-align: left; }
+    .transition-table td { padding: 5px 7px; border-top: 1px solid #edf0f5; }
+    .transition-table input { min-width: 54px; min-height: 31px; padding: 5px 7px; font-size: 11px; }
+    .transition-table .to-input { min-width: 78px; }
+    .empty-row { padding: 12px !important; color: var(--muted); text-align: center; }
+    .machine-badge { background: var(--blue-soft); color: var(--blue-dark); white-space: nowrap; }
+    .machine-badge.nfa { background: var(--amber-soft); color: var(--amber); }
+    .diagram-card { overflow: hidden; }
+    .diagram-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .diagram-canvas { position: relative; min-height: 395px; padding: 5px 12px 12px; }
+    #diagram { display: block; width: 100%; height: auto; min-height: 360px; overflow: visible; }
+    .svg-edge { fill: none; stroke: #71819b; stroke-width: 1.65; }
+    .svg-edge.active { stroke: var(--blue); stroke-width: 3; }
+    .svg-label { fill: #34445f; font: 12px ui-monospace, SFMono-Regular, Consolas, monospace; text-anchor: middle; paint-order: stroke; stroke: white; stroke-width: 5px; stroke-linejoin: round; }
+    .svg-label.active { fill: var(--blue-dark); font-weight: 800; }
+    .svg-node { cursor: grab; }
+    .svg-node:active { cursor: grabbing; }
+    .node-circle { fill: #fff; stroke: #36445d; stroke-width: 2; transition: fill .2s, stroke .2s; }
+    .node-inner { fill: none; stroke: #36445d; stroke-width: 1.5; transition: stroke .2s; }
+    .node-label { fill: var(--ink); font: 700 13px ui-sans-serif, system-ui, sans-serif; text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
+    .svg-node.active .node-circle { fill: #e8efff; stroke: var(--blue); stroke-width: 3; }
+    .svg-node.active .node-inner { stroke: var(--blue); }
+    .svg-node.accepted .node-circle { fill: #dcf7eb; stroke: var(--green); stroke-width: 3; }
+    .svg-node.accepted .node-inner { stroke: var(--green); }
+    .svg-node.rejected .node-circle { fill: #ffe3e5; stroke: var(--red); stroke-width: 3; }
+    .svg-node.rejected .node-inner { stroke: var(--red); }
+    .start-line { stroke: #36445d; stroke-width: 1.8; }
+    .diagram-empty { display: grid; position: absolute; inset: 20px; place-items: center; color: var(--muted); text-align: center; pointer-events: none; }
+    .legend { display: flex; flex-wrap: wrap; gap: 14px; padding: 0 20px 15px; color: var(--muted); font-size: 11px; }
+    .legend-item { display: flex; align-items: center; gap: 6px; }
+    .legend-dot { width: 12px; height: 12px; border: 2px solid #36445d; border-radius: 50%; background: white; }
+    .legend-dot.final { outline: 1px solid #36445d; outline-offset: -4px; }
+    .legend-dot.current { border-color: var(--blue); background: #e8efff; }
+    .legend-dot.accepted { border-color: var(--green); background: #dcf7eb; }
+    .sim-grid { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: end; }
+    .sim-input-row { display: flex; align-items: center; gap: 8px; }
+    .sim-input-row input { flex: 1; min-width: 0; }
+    .sim-controls { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
+    .run-options { display: flex; align-items: center; gap: 8px; margin-top: 12px; color: var(--muted); font-size: 11px; }
+    .run-options select { width: auto; min-height: 31px; padding: 5px 8px; font-size: 11px; }
+    .simulation-state { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fafbfd; }
+    .state-meta { min-width: 0; }
+    .state-meta strong { display: block; margin-bottom: 2px; font-size: 12px; }
+    .state-meta span { color: var(--muted); font-size: 11px; }
+    .status-pill { background: #eef2f8; color: var(--muted); white-space: nowrap; }
+    .status-pill.running { background: var(--blue-soft); color: var(--blue-dark); }
+    .status-pill.accepted { background: var(--green-soft); color: #08754f; }
+    .status-pill.rejected { background: var(--red-soft); color: #aa3540; }
+    .active-states { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+    .active-states .label { margin: 0 3px 0 0; color: var(--muted); font-size: 11px; font-weight: 700; }
+    .state-chip { padding: 4px 8px; border: 1px solid #cbd7ef; border-radius: 7px; background: var(--blue-soft); color: var(--blue-dark); font: 11px ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .state-chip.none { border-color: var(--line); background: #f8fafc; color: var(--muted); }
+    .log-head { display: flex; align-items: center; justify-content: space-between; margin: 16px 0 7px; }
+    .log-head strong { font-size: 11px; }
+    .log-head span { color: var(--muted); font-size: 10px; }
+    .step-log { display: grid; gap: 5px; max-height: 145px; overflow: auto; margin: 0; padding: 0; list-style: none; }
+    .step-log li { display: flex; align-items: baseline; gap: 8px; padding: 6px 8px; border-radius: 7px; background: #f8faff; font-size: 11px; }
+    .step-log .step-no { flex: 0 0 26px; color: var(--blue); font: 700 10px ui-monospace, monospace; }
+    .step-log .step-text { overflow-wrap: anywhere; }
+    .guide-card { margin-top: 19px; }
+    .guide-card .card-body { display: grid; grid-template-columns: 1fr 1fr; gap: 19px; }
+    .guide h3 { margin: 0 0 8px; font-size: 13px; }
+    .guide ol { margin: 0; padding-left: 18px; color: var(--muted); font-size: 12px; }
+    .guide li + li { margin-top: 5px; }
+    .guide code { padding: 2px 4px; border-radius: 4px; background: #f1f4f9; color: #3a4a62; font: 10px ui-monospace, monospace; }
+    .guide .test-cases { display: grid; gap: 7px; }
+    .test-case { padding: 8px 9px; border: 1px solid var(--line); border-radius: 8px; color: var(--muted); font-size: 11px; }
+    .test-case strong { color: var(--ink); }
+    .footer { margin-top: 17px; color: #8390a3; font-size: 10px; text-align: center; }
+    @media (max-width: 900px) {
+      .workspace { grid-template-columns: 1fr; }
+      .editor-stack { order: 2; }
+      .visual-stack { order: 1; }
+      .diagram-canvas { min-height: 335px; }
+      #diagram { min-height: 315px; }
+    }
+    @media (max-width: 560px) {
+      .page { padding: 16px 12px 30px; }
+      .topbar { margin-bottom: 19px; }
+      .top-badge { display: none; }
+      .fields { grid-template-columns: 1fr; }
+      .field.full { grid-column: auto; }
+      .card-head { padding: 14px 14px 11px; }
+      .card-body { padding: 0 14px 14px; }
+      .diagram-canvas { min-height: 285px; padding-inline: 5px; }
+      #diagram { min-height: 270px; }
+      .sim-grid { grid-template-columns: 1fr; }
+      .guide-card .card-body { grid-template-columns: 1fr; }
+      .simulation-state { align-items: flex-start; }
+      .legend { padding-inline: 15px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">δ</div>
+        <div>
+          <p class="brand-title">Ruang Otomata</p>
+          <p class="brand-subtitle">Laboratorium interaktif Teori Bahasa &amp; Otomata</p>
+        </div>
+      </div>
+      <span class="top-badge">Berjalan sepenuhnya di browser</span>
+    </header>
+
+    <section class="intro">
+      <h1>Simulator DFA &amp; NFA</h1>
+      <p>Rancang mesin, amati diagram transisi, lalu telusuri cara sebuah string diproses langkah demi langkah.</p>
+    </section>
+
+    <section class="workspace">
+      <div class="stack editor-stack">
+        <article class="card">
+          <div class="card-head">
+            <div><p class="eyebrow">01 · Definisi mesin</p><h2>Editor automata</h2></div>
+            <span id="machineType" class="machine-badge">Belum ada mesin</span>
+          </div>
+          <div class="card-body">
+            <div class="field">
+              <label for="presetSelect">Coba contoh siap pakai</label>
+              <div class="preset-line">
+                <select id="presetSelect" aria-label="Pilih preset mesin">
+                  <option value="">Pilih preset…</option>
+                  <option value="dfa">DFA · jumlah a genap</option>
+                  <option value="nfa">NFA · substring ab</option>
+                  <option value="epsilon">NFA · transisi epsilon</option>
+                </select>
+                <button class="btn btn-secondary" id="loadPreset" type="button">Muat</button>
+              </div>
+            </div>
+            <div class="fields" style="margin-top:13px">
+              <div class="field">
+                <label for="statesInput">Himpunan state Q</label>
+                <input id="statesInput" type="text" value="q0, q1" spellcheck="false">
+              </div>
+              <div class="field">
+                <label for="startInput">State awal</label>
+                <input id="startInput" type="text" value="q0" spellcheck="false">
+              </div>
+              <div class="field">
+                <label for="finalInput">State akhir F</label>
+                <input id="finalInput" type="text" value="q0" spellcheck="false">
+              </div>
+              <div class="field">
+                <label for="alphabetInput">Alfabet Σ</label>
+                <input id="alphabetInput" type="text" value="a, b" spellcheck="false">
+              </div>
+              <div class="field full">
+                <label for="transitionsInput">Transisi δ</label>
+                <textarea id="transitionsInput" spellcheck="false" aria-describedby="transitionHint">q0,a->q1
+q0,b->q0
+q1,a->q0
+q1,b->q1</textarea>
+                <p class="hint" id="transitionHint">Satu transisi per baris: <code>q0,a-&gt;q1</code>. Untuk NFA, pisahkan tujuan dengan koma; epsilon dapat ditulis <code>eps</code> atau <code>ε</code>.</p>
+              </div>
+            </div>
+            <div class="form-actions">
+              <button class="btn btn-primary" id="applyMachine" type="button">✓ Terapkan mesin</button>
+              <button class="btn btn-secondary btn-small" id="addTransition" type="button">＋ Tambah transisi</button>
+            </div>
+            <div id="definitionMessage" class="message" role="status" aria-live="polite"></div>
+            <div class="table-wrap">
+              <table class="transition-table">
+                <thead><tr><th>Dari</th><th>Simbol</th><th>Ke (pisahkan koma)</th><th></th></tr></thead>
+                <tbody id="transitionRows"><tr><td class="empty-row" colspan="4">Terapkan mesin untuk membuat tabel transisi.</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <div class="stack visual-stack">
+        <article class="card diagram-card">
+          <div class="card-head">
+            <div><p class="eyebrow">02 · Visualisasi</p><h2>Diagram keadaan</h2></div>
+            <div class="diagram-toolbar"><span class="hint" style="margin:0">Seret state untuk mengatur posisi</span></div>
+          </div>
+          <div class="diagram-canvas">
+            <svg id="diagram" viewBox="0 0 800 430" role="img" aria-label="Diagram transisi automata">
+              <defs>
+                <marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="strokeWidth">
+                  <path d="M0,0 L9,4.5 L0,9 z" fill="#71819b"></path>
+                </marker>
+                <marker id="arrowActive" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="strokeWidth">
+                  <path d="M0,0 L9,4.5 L0,9 z" fill="#315ee8"></path>
+                </marker>
+                <marker id="startArrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="strokeWidth">
+                  <path d="M0,0 L9,4.5 L0,9 z" fill="#36445d"></path>
+                </marker>
+              </defs>
+              <g id="edgeLayer"></g>
+              <g id="startLayer"></g>
+              <g id="nodeLayer"></g>
+            </svg>
+            <div id="diagramEmpty" class="diagram-empty">Terapkan definisi mesin untuk melihat diagramnya.</div>
+          </div>
+          <div class="legend">
+            <span class="legend-item"><i class="legend-dot"></i> State</span>
+            <span class="legend-item"><i class="legend-dot final"></i> State akhir</span>
+            <span class="legend-item"><i class="legend-dot current"></i> Aktif</span>
+            <span class="legend-item"><i class="legend-dot accepted"></i> Diterima</span>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <div><p class="eyebrow">03 · Pengujian</p><h2>Simulasikan string</h2></div>
+            <span id="positionLabel" class="machine-badge">Belum dimulai</span>
+          </div>
+          <div class="card-body">
+            <div class="sim-grid">
+              <div class="field">
+                <label for="testString">String uji</label>
+                <div class="sim-input-row">
+                  <input id="testString" type="text" value="abba" autocomplete="off" spellcheck="false" aria-label="String uji">
+                  <button class="btn btn-secondary btn-small" id="emptyString" type="button" title="Uji string kosong">ε kosong</button>
+                </div>
+                <p class="hint">Input dibaca per karakter Unicode. String kosong direpresentasikan oleh ε.</p>
+              </div>
+            </div>
+            <div class="sim-controls">
+              <button class="btn btn-secondary" id="startSimulation" type="button">↺ Mulai / Reset</button>
+              <button class="btn btn-secondary" id="stepBack" type="button" disabled>← Mundur</button>
+              <button class="btn btn-quiet" id="stepForward" type="button" disabled>Langkah →</button>
+              <button class="btn btn-primary" id="runAll" type="button" disabled>▶ Jalankan semua</button>
+            </div>
+            <div class="run-options">
+              <label for="runDelay" style="margin:0">Jeda animasi</label>
+              <select id="runDelay" aria-label="Jeda animasi">
+                <option value="900">Lambat · 0,9 dtk</option>
+                <option value="550" selected>Normal · 0,55 dtk</option>
+                <option value="250">Cepat · 0,25 dtk</option>
+              </select>
+              <span id="simulationReason" style="margin-left:auto;text-align:right">Terapkan mesin, lalu mulai simulasi.</span>
+            </div>
+            <div class="simulation-state">
+              <div class="state-meta">
+                <strong id="stateSummary">Belum ada simulasi</strong>
+                <span id="stateDetail">State aktif akan muncul di sini.</span>
+              </div>
+              <span id="resultStatus" class="status-pill">SIAP</span>
+            </div>
+            <div id="activeStates" class="active-states" aria-live="polite">
+              <span class="label">State aktif</span><span class="state-chip none">—</span>
+            </div>
+            <div class="log-head"><strong>Riwayat langkah</strong><span id="logCount">0 langkah</span></div>
+            <ol id="stepLog" class="step-log" aria-live="polite"><li><span class="step-no">—</span><span class="step-text">Riwayat simulasi akan tampil di sini.</span></li></ol>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <article class="card guide-card">
+      <div class="card-head">
+        <div><p class="eyebrow">04 · Publikasi &amp; latihan</p><h2>Deploy dan uji mesin</h2></div>
+      </div>
+      <div class="card-body">
+        <section class="guide">
+          <h3>GitHub Pages · tanpa build</h3>
+          <ol>
+            <li>Buat repositori GitHub baru, lalu unggah file <code>index.html</code> ke direktori utama (root).</li>
+            <li>Buka <strong>Settings → Pages</strong>. Di bagian <em>Build and deployment</em>, pilih <em>Deploy from a branch</em>.</li>
+            <li>Pilih branch <code>main</code> dan folder <code>/(root)</code>, lalu tekan <strong>Save</strong>. Tunggu tautan Pages tersedia.</li>
+            <li>Untuk Vercel atau Netlify, impor repositori tersebut dan biarkan build command kosong; folder publikasi adalah root repositori.</li>
+          </ol>
+        </section>
+        <section class="guide">
+          <h3>Skenario pengujian cepat</h3>
+          <div class="test-cases">
+            <div class="test-case"><strong>DFA · jumlah a genap</strong><br><code>abba</code> diterima; <code>aba</code> ditolak. Uji juga string kosong.</div>
+            <div class="test-case"><strong>NFA · substring ab</strong><br><code>aab</code> diterima; <code>bbb</code> ditolak. Perhatikan beberapa state aktif.</div>
+            <div class="test-case"><strong>NFA · epsilon</strong><br><code>b</code> diterima melalui ε; <code>a</code> ditolak. Coba mundur dan jalankan ulang.</div>
+          </div>
+        </section>
+      </div>
+    </article>
+    <footer class="footer">Ruang Otomata · Satu file HTML, tanpa dependensi eksternal.</footer>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const $ = (id) => document.getElementById(id);
+      const fields = {
+        states: $("statesInput"),
+        start: $("startInput"),
+        finals: $("finalInput"),
+        alphabet: $("alphabetInput"),
+        transitions: $("transitionsInput")
+      };
+      const presetData = {
+        dfa: {
+          states: "q0, q1", start: "q0", finals: "q0", alphabet: "a, b",
+          transitions: "q0,a->q1\nq0,b->q0\nq1,a->q0\nq1,b->q1"
+        },
+        nfa: {
+          states: "q0, q1, q2", start: "q0", finals: "q2", alphabet: "a, b",
+          transitions: "q0,a->q0,q1\nq0,b->q0\nq1,b->q2"
+        },
+        epsilon: {
+          states: "s, p, f", start: "s", finals: "f", alphabet: "a, b",
+          transitions: "s,eps->p\np,a->p\np,b->f"
+        }
+      };
+
+      let machine = null;
+      let positions = new Map();
+      let sim = null;
+      let runTimer = null;
+      let activeEdges = new Set();
+      const SVG_NS = "http://www.w3.org/2000/svg";
+      const NODE_RADIUS = 25;
+
+      function splitNames(value) {
+        return value.split(/[,\s]+/u).map((part) => part.trim()).filter(Boolean);
+      }
+
+      function parseDefinition() {
+        const states = splitNames(fields.states.value);
+        const start = fields.start.value.trim();
+        const finals = new Set(splitNames(fields.finals.value));
+        const alphabet = splitNames(fields.alphabet.value);
+        const errors = [];
+        if (!states.length) errors.push("Himpunan state Q tidak boleh kosong.");
+        if (new Set(states).size !== states.length) errors.push("Nama state pada Q tidak boleh duplikat.");
+        if (!start) errors.push("State awal wajib diisi.");
+        else if (!states.includes(start)) errors.push(`State awal "${start}" tidak ada di Q.`);
+        finals.forEach((state) => {
+          if (!states.includes(state)) errors.push(`State akhir "${state}" tidak ada di Q.`);
+        });
+        if (new Set(alphabet).size !== alphabet.length) errors.push("Simbol alfabet tidak boleh duplikat.");
+        if (alphabet.some((symbol) => Array.from(symbol).length !== 1)) {
+          errors.push("Setiap simbol alfabet harus satu karakter; pisahkan simbol dengan koma.");
+        }
+        if (alphabet.some((symbol) => isEpsilon(symbol))) {
+          errors.push("ε/eps adalah transisi epsilon, bukan simbol alfabet Σ.");
+        }
+        const transitions = new Map();
+        const lines = fields.transitions.value.split(/\r?\n/u);
+        lines.forEach((rawLine, index) => {
+          const line = rawLine.trim();
+          if (!line) return;
+          const match = line.match(/^([^,\s]+)\s*,\s*([^,\s]+)\s*->\s*(.+)$/u);
+          if (!match) {
+            errors.push(`Baris ${index + 1}: format salah. Gunakan state,simbol->tujuan.`);
+            return;
+          }
+          const from = match[1].trim();
+          const rawSymbol = match[2].trim();
+          const symbol = isEpsilon(rawSymbol) ? "ε" : rawSymbol;
+          const destinations = match[3].split(",").map((part) => part.trim()).filter(Boolean);
+          if (!states.includes(from)) errors.push(`Baris ${index + 1}: state asal "${from}" tidak ada di Q.`);
+          if (!destinations.length) errors.push(`Baris ${index + 1}: tujuan transisi wajib diisi.`);
+          destinations.forEach((to) => {
+            if (!states.includes(to)) errors.push(`Baris ${index + 1}: state tujuan "${to}" tidak ada di Q.`);
+          });
+          if (symbol === "ε") {
+            // Epsilon is only allowed as a transition label and makes the machine an NFA.
+          } else if (!alphabet.includes(symbol)) {
+            errors.push(`Baris ${index + 1}: simbol "${symbol}" tidak ada di alfabet Σ.`);
+          }
+          if (!transitions.has(from)) transitions.set(from, new Map());
+          const bySymbol = transitions.get(from);
+          if (!bySymbol.has(symbol)) bySymbol.set(symbol, new Set());
+          destinations.forEach((to) => bySymbol.get(symbol).add(to));
+        });
+        if (errors.length) throw new Error(errors.join("\n"));
+        let deterministic = true;
+        states.forEach((state) => {
+          alphabet.forEach((symbol) => {
+            const targets = transitions.get(state)?.get(symbol);
+            if (!targets || targets.size !== 1) deterministic = false;
+          });
+          const epsilonTargets = transitions.get(state)?.get("ε");
+          if (epsilonTargets && epsilonTargets.size) deterministic = false;
+          (transitions.get(state) || new Map()).forEach((targets) => {
+            if (targets.size !== 1) deterministic = false;
+          });
+        });
+        return { states, start, finals, alphabet, transitions, type: deterministic ? "DFA" : "NFA" };
+      }
+
+      function isEpsilon(symbol) {
+        return /^(?:eps|epsilon|ε)$/iu.test(symbol);
+      }
+
+      function setMessage(text, kind) {
+        const box = $("definitionMessage");
+        box.textContent = text;
+        box.className = `message show ${kind}`;
+      }
+
+      function clearSimulation() {
+        stopRun();
+        sim = null;
+        activeEdges = new Set();
+        $("positionLabel").textContent = "Belum dimulai";
+        $("stateSummary").textContent = "Belum ada simulasi";
+        $("stateDetail").textContent = "State aktif akan muncul di sini.";
+        $("simulationReason").textContent = "Mulai simulasi untuk memproses input.";
+        $("resultStatus").textContent = "SIAP";
+        $("resultStatus").className = "status-pill";
+        $("activeStates").innerHTML = '<span class="label">State aktif</span><span class="state-chip none">—</span>';
+        $("stepLog").innerHTML = '<li><span class="step-no">—</span><span class="step-text">Riwayat simulasi akan tampil di sini.</span></li>';
+        $("logCount").textContent = "0 langkah";
+        $("stepBack").disabled = true;
+        $("stepForward").disabled = true;
+        $("runAll").disabled = true;
+        $("runAll").textContent = "▶ Jalankan semua";
+        renderDiagram();
+      }
+
+      function applyMachine() {
+        try {
+          const parsed = parseDefinition();
+          machine = parsed;
+          const existing = new Set(parsed.states);
+          positions.forEach((_, state) => { if (!existing.has(state)) positions.delete(state); });
+          ensurePositions();
+          $("machineType").textContent = parsed.type;
+          $("machineType").className = `machine-badge ${parsed.type === "NFA" ? "nfa" : ""}`;
+          $("diagramEmpty").hidden = false;
+          $("diagramEmpty").style.display = "none";
+          renderTransitionTable();
+          clearSimulation();
+          setMessage(`Definisi valid: ${parsed.type} dengan ${parsed.states.length} state, ${parsed.alphabet.length} simbol alfabet, dan ${countTransitions(parsed)} transisi.`, "success");
+        } catch (error) {
+          setMessage(error.message, "error");
+        }
+      }
+
+      function countTransitions(parsed) {
+        let count = 0;
+        parsed.transitions.forEach((bySymbol) => bySymbol.forEach((targets) => { count += targets.size; }));
+        return count;
+      }
+
+      function ensurePositions() {
+        if (!machine) return;
+        const centerX = 400;
+        const centerY = 215;
+        const radius = Math.min(150, 45 + machine.states.length * 22);
+        const count = machine.states.length;
+        machine.states.forEach((state, index) => {
+          if (!positions.has(state)) {
+            const angle = -Math.PI / 2 + (2 * Math.PI * index / count);
+            positions.set(state, { x: centerX + radius * Math.cos(angle), y: centerY + radius * Math.sin(angle) });
+          }
+        });
+      }
+
+      function svgElement(name, attrs) {
+        const element = document.createElementNS(SVG_NS, name);
+        Object.keys(attrs || {}).forEach((key) => element.setAttribute(key, String(attrs[key])));
+        return element;
+      }
+
+      function renderDiagram() {
+        const edgeLayer = $("edgeLayer");
+        const startLayer = $("startLayer");
+        const nodeLayer = $("nodeLayer");
+        edgeLayer.replaceChildren();
+        startLayer.replaceChildren();
+        nodeLayer.replaceChildren();
+        if (!machine) return;
+        const edges = collectEdges();
+        edges.forEach((edge) => {
+          const source = positions.get(edge.from);
+          const target = positions.get(edge.to);
+          if (!source || !target) return;
+          const isSelf = edge.from === edge.to;
+          const reverse = !isSelf && edges.some((other) => other.from === edge.to && other.to === edge.from);
+          let pathData;
+          let labelX;
+          let labelY;
+          if (isSelf) {
+            pathData = `M ${source.x - 15} ${source.y - 20} C ${source.x - 58} ${source.y - 91}, ${source.x + 58} ${source.y - 91}, ${source.x + 15} ${source.y - 20}`;
+            labelX = source.x;
+            labelY = source.y - 78;
+          } else {
+            const dx = target.x - source.x;
+            const dy = target.y - source.y;
+            const length = Math.max(1, Math.hypot(dx, dy));
+            const nx = -dy / length;
+            const ny = dx / length;
+            const curve = reverse ? 48 : 0;
+            const controlX = (source.x + target.x) / 2 + nx * curve;
+            const controlY = (source.y + target.y) / 2 + ny * curve;
+            const startDx = controlX - source.x;
+            const startDy = controlY - source.y;
+            const endDx = target.x - controlX;
+            const endDy = target.y - controlY;
+            const startLength = Math.max(1, Math.hypot(startDx, startDy));
+            const endLength = Math.max(1, Math.hypot(endDx, endDy));
+            const sx = source.x + startDx / startLength * NODE_RADIUS;
+            const sy = source.y + startDy / startLength * NODE_RADIUS;
+            const ex = target.x - endDx / endLength * (NODE_RADIUS + 3);
+            const ey = target.y - endDy / endLength * (NODE_RADIUS + 3);
+            pathData = `M ${sx} ${sy} Q ${controlX} ${controlY} ${ex} ${ey}`;
+            labelX = .25 * sx + .5 * controlX + .25 * ex;
+            labelY = .25 * sy + .5 * controlY + .25 * ey - 8;
+          }
+          const edgeId = `${edge.from}\u0000${edge.to}`;
+          const active = activeEdges.has(edgeId);
+          edgeLayer.appendChild(svgElement("path", {
+            d: pathData, class: `svg-edge${active ? " active" : ""}`,
+            "marker-end": `url(#${active ? "arrowActive" : "arrow"})`
+          }));
+          const label = svgElement("text", { x: labelX, y: labelY, class: `svg-label${active ? " active" : ""}` });
+          label.textContent = edge.symbols.join(", ");
+          edgeLayer.appendChild(label);
+        });
+
+        const start = positions.get(machine.start);
+        if (start) {
+          startLayer.appendChild(svgElement("line", {
+            x1: Math.max(20, start.x - 75), y1: start.y, x2: start.x - NODE_RADIUS - 3, y2: start.y,
+            class: "start-line", "marker-end": "url(#startArrow)"
+          }));
+        }
+        machine.states.forEach((state) => {
+          const point = positions.get(state);
+          const group = svgElement("g", { class: "svg-node", "data-state": state, tabindex: "0", role: "img", "aria-label": `State ${state}${machine.finals.has(state) ? ", state akhir" : ""}` });
+          if (sim && sim.active.has(state)) group.classList.add(sim.result ? (sim.result === "accepted" ? "accepted" : "rejected") : "active");
+          group.appendChild(svgElement("circle", { cx: point.x, cy: point.y, r: NODE_RADIUS, class: "node-circle" }));
+          if (machine.finals.has(state)) group.appendChild(svgElement("circle", { cx: point.x, cy: point.y, r: NODE_RADIUS - 5, class: "node-inner" }));
+          const text = svgElement("text", { x: point.x, y: point.y, class: "node-label" });
+          text.textContent = state;
+          group.appendChild(text);
+          group.addEventListener("pointerdown", (event) => beginDrag(event, state));
+          group.addEventListener("keydown", (event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              group.focus();
+            }
+          });
+          nodeLayer.appendChild(group);
+        });
+      }
+
+      function collectEdges() {
+        const grouped = new Map();
+        if (!machine) return [];
+        machine.transitions.forEach((bySymbol, from) => {
+          bySymbol.forEach((targets, symbol) => {
+            targets.forEach((to) => {
+              const key = `${from}\u0000${to}`;
+              if (!grouped.has(key)) grouped.set(key, { from, to, symbols: [] });
+              grouped.get(key).symbols.push(symbol);
+            });
+          });
+        });
+        return Array.from(grouped.values());
+      }
+
+      function beginDrag(event, state) {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        const svg = $("diagram");
+        const point = svg.createSVGPoint();
+        const move = (moveEvent) => {
+          point.x = moveEvent.clientX;
+          point.y = moveEvent.clientY;
+          const matrix = svg.getScreenCTM();
+          if (!matrix) return;
+          const cursor = point.matrixTransform(matrix.inverse());
+          positions.set(state, {
+            x: Math.max(45, Math.min(755, cursor.x)),
+            y: Math.max(55, Math.min(385, cursor.y))
+          });
+          renderDiagram();
+        };
+        const end = () => {
+          window.removeEventListener("pointermove", move);
+          window.removeEventListener("pointerup", end);
+        };
+        window.addEventListener("pointermove", move);
+        window.addEventListener("pointerup", end);
+      }
+
+      function renderTransitionTable() {
+        const tbody = $("transitionRows");
+        tbody.replaceChildren();
+        const rows = [];
+        if (machine) {
+          machine.transitions.forEach((bySymbol, from) => {
+            bySymbol.forEach((targets, symbol) => rows.push({ from, symbol, to: Array.from(targets).join(",") }));
+          });
+        }
+        if (!rows.length) {
+          const tr = document.createElement("tr");
+          const td = document.createElement("td");
+          td.colSpan = 4;
+          td.className = "empty-row";
+          td.textContent = "Belum ada transisi.";
+          tr.appendChild(td);
+          tbody.appendChild(tr);
+          return;
+        }
+        rows.forEach((row) => addTableRow(row));
+      }
+
+      function addTableRow(row) {
+        const tbody = $("transitionRows");
+        const tr = document.createElement("tr");
+        ["from", "symbol", "to"].forEach((key) => {
+          const td = document.createElement("td");
+          const input = document.createElement("input");
+          input.type = "text";
+          input.spellcheck = false;
+          input.value = row ? row[key] : "";
+          input.placeholder = key === "to" ? "q1,q2" : key === "symbol" ? "a / eps" : "q0";
+          input.className = key === "to" ? "to-input" : "";
+          input.setAttribute("aria-label", key === "from" ? "State asal" : key === "symbol" ? "Simbol transisi" : "State tujuan");
+          input.addEventListener("change", syncTableToText);
+          input.addEventListener("input", () => { $("definitionMessage").className = "message"; });
+          td.appendChild(input);
+          tr.appendChild(td);
+        });
+        const action = document.createElement("td");
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "btn btn-danger btn-small";
+        remove.textContent = "Hapus";
+        remove.setAttribute("aria-label", "Hapus baris transisi");
+        remove.addEventListener("click", () => { tr.remove(); syncTableToText(); });
+        action.appendChild(remove);
+        tr.appendChild(action);
+        tbody.appendChild(tr);
+      }
+
+      function syncTableToText() {
+        const lines = Array.from($("transitionRows").querySelectorAll("tr")).map((row) => {
+          const values = Array.from(row.querySelectorAll("input")).map((input) => input.value.trim());
+          if (!values.length || values.every((value) => !value)) return "";
+          return `${values[0]},${values[1]}->${values[2]}`;
+        }).filter(Boolean);
+        fields.transitions.value = lines.join("\n");
+        $("definitionMessage").className = "message";
+      }
+
+      function epsilonClosure(states) {
+        const closure = new Set(states);
+        const stack = Array.from(states);
+        while (stack.length) {
+          const current = stack.pop();
+          const destinations = machine.transitions.get(current)?.get("ε") || new Set();
+          destinations.forEach((state) => {
+            if (!closure.has(state)) {
+              closure.add(state);
+              stack.push(state);
+            }
+          });
+        }
+        return closure;
+      }
+
+      function startSimulation() {
+        if (!machine) {
+          setMessage("Terapkan definisi mesin yang valid sebelum memulai simulasi.", "error");
+          return;
+        }
+        stopRun();
+        const chars = Array.from($("testString").value);
+        const invalid = chars.find((char) => !machine.alphabet.includes(char));
+        if (invalid !== undefined) {
+          $("simulationReason").textContent = `Simbol "${invalid}" tidak ada di alfabet Σ.`;
+          $("resultStatus").textContent = "INPUT SALAH";
+          $("resultStatus").className = "status-pill rejected";
+          return;
+        }
+        const initial = machine.type === "NFA" ? epsilonClosure([machine.start]) : new Set([machine.start]);
+        sim = { chars, index: 0, active: initial, history: [], log: [], result: null };
+        activeEdges = new Set();
+        recordLog(`Mulai pada {${formatStates(initial)}}${chars.length ? "." : " · string kosong."}`);
+        updateSimulationView();
+        if (chars.length === 0) finishSimulation();
+      }
+
+      function stepForward() {
+        if (!sim || sim.result) return;
+        const symbol = sim.chars[sim.index];
+        sim.history.push({ index: sim.index, active: new Set(sim.active), logLength: sim.log.length });
+        const next = new Set();
+        const traversed = new Set();
+        sim.active.forEach((state) => {
+          const destinations = machine.transitions.get(state)?.get(symbol) || new Set();
+          destinations.forEach((destination) => {
+            next.add(destination);
+            traversed.add(`${state}\u0000${destination}`);
+          });
+        });
+        sim.active = machine.type === "NFA" ? epsilonClosure(next) : next;
+        sim.index += 1;
+        activeEdges = traversed;
+        recordLog(`Baca "${symbol}" → {${formatStates(sim.active)}}${sim.active.size === 0 ? " · tidak ada transisi yang cocok." : ""}`);
+        updateSimulationView();
+        if (sim.index >= sim.chars.length) finishSimulation();
+      }
+
+      function stepBackward() {
+        if (!sim || !sim.history.length) return;
+        stopRun();
+        const previous = sim.history.pop();
+        sim.index = previous.index;
+        sim.active = previous.active;
+        sim.result = null;
+        sim.log.length = previous.logLength;
+        activeEdges = new Set();
+        recordLog(`Mundur; posisi kembali ke ${sim.index}.`);
+        updateSimulationView();
+      }
+
+      function finishSimulation() {
+        if (!sim || sim.index < sim.chars.length) return;
+        const accepted = Array.from(sim.active).some((state) => machine.finals.has(state));
+        sim.result = accepted ? "accepted" : "rejected";
+        const reason = sim.active.size === 0
+          ? "Tidak ada state aktif setelah seluruh input dibaca."
+          : accepted
+            ? `State akhir tercapai: ${formatStates(new Set(Array.from(sim.active).filter((state) => machine.finals.has(state))))}.`
+            : "Tidak ada state aktif yang termasuk himpunan state akhir.";
+        recordLog(`${accepted ? "ACCEPTED" : "REJECTED"} · ${reason}`);
+        $("simulationReason").textContent = reason;
+        updateSimulationView();
+      }
+
+      function recordLog(text) {
+        if (!sim) return;
+        sim.log.push({ index: sim.index, text });
+      }
+
+      function formatStates(states) {
+        return Array.from(states).join(", ") || "∅";
+      }
+
+      function updateSimulationView() {
+        if (!sim) return;
+        const length = sim.chars.length;
+        $("positionLabel").textContent = `Posisi ${sim.index}/${length}`;
+        $("stateSummary").textContent = `Input dibaca: ${sim.index} dari ${length} karakter`;
+        const nextChar = sim.index < length ? `Karakter berikutnya: "${sim.chars[sim.index]}"` : "Seluruh input sudah dibaca.";
+        $("stateDetail").textContent = `${nextChar} · input: ${length ? sim.chars.join("") : "ε"}`;
+        $("activeStates").innerHTML = '<span class="label">State aktif</span>';
+        if (!sim.active.size) {
+          const none = document.createElement("span");
+          none.className = "state-chip none";
+          none.textContent = "∅";
+          $("activeStates").appendChild(none);
+        } else {
+          Array.from(sim.active).forEach((state) => {
+            const chip = document.createElement("span");
+            chip.className = "state-chip";
+            chip.textContent = state;
+            $("activeStates").appendChild(chip);
+          });
+        }
+        const status = $("resultStatus");
+        if (sim.result === "accepted") {
+          status.textContent = "ACCEPTED";
+          status.className = "status-pill accepted";
+        } else if (sim.result === "rejected") {
+          status.textContent = "REJECTED";
+          status.className = "status-pill rejected";
+        } else {
+          status.textContent = "BERJALAN";
+          status.className = "status-pill running";
+        }
+        $("stepBack").disabled = sim.history.length === 0;
+        $("stepForward").disabled = Boolean(sim.result);
+        $("runAll").disabled = Boolean(sim.result);
+        const log = $("stepLog");
+        log.replaceChildren();
+        sim.log.forEach((entry, index) => {
+          const li = document.createElement("li");
+          const no = document.createElement("span");
+          no.className = "step-no";
+          no.textContent = String(index).padStart(2, "0");
+          const message = document.createElement("span");
+          message.className = "step-text";
+          message.textContent = entry.text;
+          li.append(no, message);
+          log.appendChild(li);
+        });
+        $("logCount").textContent = `${sim.log.length} ${sim.log.length === 1 ? "langkah" : "langkah"}`;
+        log.scrollTop = log.scrollHeight;
+        renderDiagram();
+      }
+
+      function runAll() {
+        if (!sim) startSimulation();
+        if (!sim || sim.result) return;
+        stopRun();
+        $("runAll").disabled = false;
+        $("runAll").textContent = "■ Hentikan";
+        const tick = () => {
+          if (!sim || sim.result) {
+            stopRun();
+            return;
+          }
+          stepForward();
+          if (sim && !sim.result) runTimer = window.setTimeout(tick, Number($("runDelay").value));
+          else stopRun();
+        };
+        runTimer = window.setTimeout(tick, Number($("runDelay").value));
+      }
+
+      function stopRun() {
+        if (runTimer !== null) {
+          window.clearTimeout(runTimer);
+          runTimer = null;
+        }
+        $("runAll").textContent = "▶ Jalankan semua";
+      }
+
+      function handleRunButton() {
+        if (runTimer !== null) {
+          stopRun();
+          if (sim && !sim.result) $("runAll").disabled = false;
+        } else {
+          runAll();
+        }
+      }
+
+      $("applyMachine").addEventListener("click", applyMachine);
+      $("loadPreset").addEventListener("click", () => {
+        const preset = presetData[$("presetSelect").value];
+        if (!preset) {
+          setMessage("Pilih salah satu preset terlebih dahulu.", "error");
+          return;
+        }
+        fields.states.value = preset.states;
+        fields.start.value = preset.start;
+        fields.finals.value = preset.finals;
+        fields.alphabet.value = preset.alphabet;
+        fields.transitions.value = preset.transitions;
+        applyMachine();
+      });
+      $("addTransition").addEventListener("click", () => {
+        if (!$("transitionRows").querySelector("input")) {
+          $("transitionRows").replaceChildren();
+        }
+        addTableRow(null);
+        $("transitionRows").lastElementChild.querySelector("input").focus();
+      });
+      $("startSimulation").addEventListener("click", startSimulation);
+      $("stepForward").addEventListener("click", stepForward);
+      $("stepBack").addEventListener("click", stepBackward);
+      $("runAll").addEventListener("click", handleRunButton);
+      $("emptyString").addEventListener("click", () => {
+        $("testString").value = "";
+        startSimulation();
+      });
+      $("testString").addEventListener("input", () => {
+        if (sim) clearSimulation();
+      });
+      [fields.states, fields.start, fields.finals, fields.alphabet, fields.transitions].forEach((field) => {
+        field.addEventListener("input", () => {
+          $("definitionMessage").className = "message";
+        });
+      });
+      clearSimulation();
+      applyMachine();
+    })();
+  </script>
+</body>
+</html>
